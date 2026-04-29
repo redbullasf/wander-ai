@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String?
+  authProvider  String    @default("email")
+  tasteProfile  String?   // JSON string
+  createdAt     DateTime  @default(now())
+  trips         Trip[]
+  bookings      Booking[]
+  chatSessions  ChatSession[]
+}
+
+model Trip {
+  id            String    @id @default(cuid())
+  userId        String
+  city          String
+  country       String
+  hotelLat      Float?
+  hotelLng      Float?
+  hotelName     String?
+  startDate     DateTime?
+  endDate       DateTime?
+  status        String    @default("draft")
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id])
+  journeys      Journey[]
+  chatSessions  ChatSession[]
+}
+
+model Journey {
+  id            String        @id @default(cuid())
+  tripId        String
+  dayNumber     Int           @default(1)
+  timeOfDay     String        @default("full_day")
+  title         String
+  routePolyline String?       // GeoJSON string
+  createdAt     DateTime      @default(now())
+  trip          Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  stops         JourneyStop[]
+}
+
+model JourneyStop {
+  id                    String   @id @default(cuid())
+  journeyId             String
+  poiId                 String
+  orderIndex            Int
+  estimatedArrival      String?
+  estimatedDurationMin  Int      @default(60)
+  notes                 String?
+  journey               Journey  @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  poi                   POI      @relation(fields: [poiId], references: [id])
+  booking               Booking?
+}
+
+model POI {
+  id              String        @id @default(cuid())
+  externalId      String?
+  name            String
+  category        String
+  subcategories   String?       // JSON array string
+  lat             Float
+  lng             Float
+  address         String?
+  description     String?
+  aiDescription   String?
+  photos          String?       // JSON array string
+  rating          Float?
+  priceLevel      Int?
+  openingHours    String?       // JSON string
+  isBookable      Boolean       @default(false)
+  bookingPlatform String?
+  tags            String?       // JSON array string
+  journeyStops    JourneyStop[]
+}
+
+model Booking {
+  id              String      @id @default(cuid())
+  journeyStopId   String      @unique
+  userId          String
+  poiId           String
+  status          String      @default("pending")
+  datetime        DateTime
+  partySize       Int         @default(2)
+  referenceNumber String?
+  platform        String?
+  amount          Float?
+  createdAt       DateTime    @default(now())
+  journeyStop     JourneyStop @relation(fields: [journeyStopId], references: [id])
+  user            User        @relation(fields: [userId], references: [id])
+}
+
+model ChatSession {
+  id        String    @id @default(cuid())
+  userId    String
+  tripId    String
+  messages  String    @default("[]") // JSON array of messages
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id])
+  trip      Trip      @relation(fields: [tripId], references: [id])
+}
+
+model CuratedItinerary {
+  id            String  @id @default(cuid())
+  city          String
+  title         String
+  description   String
+  coverImage    String?
+  durationDays  Int
+  estimatedCost String?
+  walkingKm     Float?
+  poiIds        String  // JSON array of POI ids
+  route         String? // JSON
+}
